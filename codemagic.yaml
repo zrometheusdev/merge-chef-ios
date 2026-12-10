@@ -1,0 +1,63 @@
+workflows:
+  merge-chef-ios:
+    name: Merge Chef iOS TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+
+    integrations:
+      app_store_connect: MergeChef
+
+    environment:
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.izro.mergechef
+
+    scripts:
+      - name: Restore Godot frameworks
+        script: |
+          set -e
+          set -o pipefail
+          cat cloud-frameworks/part-* | tar -xzf -
+
+      - name: Fix framework paths
+        script: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("Merge Chef!.xcodeproj/project.pbxproj")
+          s = p.read_text()
+          s = s.replace(
+              "/Users/gokdenizaltun/Desktop/",
+              str(Path.cwd()) + "/"
+          )
+          s = s.replace(
+              "$(PROJECT_DIR)/addons/",
+              "$(PROJECT_DIR)/Merge Chef!/addons/"
+          )
+          p.write_text(s)
+          PY
+
+          for FW in GodotIap SwiftGodotRuntime; do
+            cp "Merge Chef!/dylibs/addons/godot-iap/bin/ios/$FW.framework/Info.plist" \
+               "Merge Chef!/addons/godot-iap/bin/ios/$FW.framework/Info.plist"
+          done
+
+      - name: Configure signing
+        script: xcode-project use-profiles
+
+      - name: Build IPA
+        script: |
+          xcode-project build-ipa \
+            --project 'Merge Chef!.xcodeproj' \
+            --scheme 'Merge Chef!'
+
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: false
