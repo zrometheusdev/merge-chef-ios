@@ -44,13 +44,28 @@ workflows:
           done
 
       - name: Configure signing
-        script: xcode-project use-profiles
+        script: |
+          xcode-project use-profiles \
+            --project "Merge Chef!.xcodeproj" \
+            --archive-method app-store \
+            --export-options-plist="$HOME/export_options.plist"
+
+      - name: Verify signing settings
+        script: |
+          xcodebuild \
+            -project "Merge Chef!.xcodeproj" \
+            -scheme "Merge Chef!" \
+            -configuration Release \
+            -showBuildSettings | grep -E "PRODUCT_BUNDLE_IDENTIFIER|PROVISIONING_PROFILE|CODE_SIGN|DEVELOPMENT_TEAM"
 
       - name: Build IPA
         script: |
           xcode-project build-ipa \
-            --project 'Merge Chef!.xcodeproj' \
-            --scheme 'Merge Chef!'
+            --project "Merge Chef!.xcodeproj" \
+            --scheme "Merge Chef!" \
+            --config Release \
+            --archive-xcargs='COMPILER_INDEX_STORE_ENABLE=NO DEVELOPMENT_TEAM=BA67HHTNRJ CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Distribution" PROVISIONING_PROFILE_SPECIFIER=MergeChefProfile' \
+            --export-options-plist="$HOME/export_options.plist"
 
     artifacts:
       - build/ios/ipa/*.ipa
